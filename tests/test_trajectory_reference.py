@@ -639,3 +639,167 @@ def test_bohmian_integrator_warns_on_si_scale_time_discontinuity():
             initial_position=1.0,
             intervals=intervals,
         )
+
+
+def test_two_dimensional_free_gaussian_trajectory_matches_analytical_solution():
+    x = np.linspace(-8.0, 8.0, 301)
+    y = np.linspace(-8.0, 8.0, 301)
+
+    mass = 1.0
+    hbar = 1.0
+    sigma_x = 0.8
+    sigma_y = 1.1
+    center_x = -0.6
+    center_y = 0.4
+
+    initial_position = np.array([1.0, -1.0])
+    dt = 0.01
+    steps = 20
+
+    times = np.arange(2 * steps + 1) * (dt / 2.0)
+
+    states = []
+    for time in times:
+        psi_x = free_gaussian_wavefunction(
+            x,
+            time,
+            mass=mass,
+            hbar=hbar,
+            sigma=sigma_x,
+            initial_center=center_x,
+        )
+        psi_y = free_gaussian_wavefunction(
+            y,
+            time,
+            mass=mass,
+            hbar=hbar,
+            sigma=sigma_y,
+            initial_center=center_y,
+        )
+
+        psi = np.einsum("j,i->ji", psi_y.psi, psi_x.psi)
+        states.append(WaveFunction(coordinates=(x, y), psi=psi))
+
+    intervals = [
+        EvolutionInterval(
+            initial_state=states[2 * index],
+            midpoint_state=states[2 * index + 1],
+            final_state=states[2 * index + 2],
+            t_start=index * dt,
+            t_midpoint=(index + 0.5) * dt,
+            t_end=(index + 1) * dt,
+        )
+        for index in range(steps)
+    ]
+
+    integrator = BohmianTrajectoryIntegrator(
+        mass=mass,
+        dt=dt,
+        hbar=hbar,
+    )
+
+    trajectory = integrator.integrate(initial_position, intervals)
+
+    final_time = steps * dt
+    spreading_x = np.sqrt(
+        1.0 + (hbar * final_time / (2.0 * mass * sigma_x**2)) ** 2
+    )
+    spreading_y = np.sqrt(
+        1.0 + (hbar * final_time / (2.0 * mass * sigma_y**2)) ** 2
+    )
+
+    expected_position = np.array(
+        [
+            center_x + (initial_position[0] - center_x) * spreading_x,
+            center_y + (initial_position[1] - center_y) * spreading_y,
+        ]
+    )
+
+    np.testing.assert_allclose(
+        trajectory[-1],
+        expected_position,
+        rtol=2e-3,
+        atol=2e-4,
+    )
+
+
+def test_three_dimensional_free_gaussian_trajectory_matches_analytical_solution():
+    x = np.linspace(-8.0, 8.0, 61)
+    y = np.linspace(-8.0, 8.0, 61)
+    z = np.linspace(-8.0, 8.0, 61)
+
+    mass = 1.0
+    hbar = 1.0
+    sigmas = (0.8, 1.1, 0.9)
+    centers = (-0.6, 0.4, 0.2)
+
+    initial_position = np.array([1.0, -1.0, 1.2])
+    dt = 0.01
+    steps = 20
+
+    axes = (x, y, z)
+    times = np.arange(2 * steps + 1) * (dt / 2.0)
+
+    states = []
+    for time in times:
+        wavefunctions = [
+            free_gaussian_wavefunction(
+                axis,
+                time,
+                mass=mass,
+                hbar=hbar,
+                sigma=sigma,
+                initial_center=center,
+            )
+            for axis, sigma, center in zip(
+                axes, sigmas, centers, strict=True
+            )
+        ]
+
+        psi = np.einsum(
+            "k,j,i->kji",
+            wavefunctions[2].psi,
+            wavefunctions[1].psi,
+            wavefunctions[0].psi,
+        )
+        states.append(WaveFunction(coordinates=axes, psi=psi))
+
+    intervals = [
+        EvolutionInterval(
+            initial_state=states[2 * index],
+            midpoint_state=states[2 * index + 1],
+            final_state=states[2 * index + 2],
+            t_start=index * dt,
+            t_midpoint=(index + 0.5) * dt,
+            t_end=(index + 1) * dt,
+        )
+        for index in range(steps)
+    ]
+
+    integrator = BohmianTrajectoryIntegrator(
+        mass=mass,
+        dt=dt,
+        hbar=hbar,
+    )
+
+    trajectory = integrator.integrate(initial_position, intervals)
+
+    final_time = steps * dt
+    spreading = np.sqrt(
+        1.0
+        + (
+            hbar * final_time
+            / (2.0 * mass * np.square(sigmas))
+        ) ** 2
+    )
+    expected_position = np.array(centers) + (
+        initial_position - np.array(centers)
+    ) * spreading
+
+    np.testing.assert_allclose(
+        trajectory[-1],
+        expected_position,
+        rtol=3e-3,
+        atol=3e-4,
+    )
+    

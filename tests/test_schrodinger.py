@@ -1510,3 +1510,187 @@ def test_harmonic_oscillator_3d_ground_state_density_is_stationary():
         rtol=1e-8,
         atol=1e-10,
     )
+
+
+def test_schrodinger_solver_2d_free_gaussian_matches_analytical_density():
+    x = np.linspace(-6.0, 6.0, 101)
+    y = np.linspace(-6.0, 6.0, 101)
+
+    mass = 1.0
+    hbar = 1.0
+    sigma = 0.8
+    x0 = -0.6
+    y0 = 0.4
+    dt = 0.005
+    steps = 40
+    time = dt * steps
+
+    psi_x = free_gaussian_wavefunction(
+        x, 0.0, mass, sigma, hbar, initial_center=x0
+    )
+    psi_y = free_gaussian_wavefunction(
+        y, 0.0, mass, sigma, hbar, initial_center=y0
+    )
+
+    psi = np.outer(psi_y.psi, psi_x.psi).astype(complex)
+
+    psi[[0, -1], :] = 0.0
+    psi[:, [0, -1]] = 0.0
+
+    initial = WaveFunction(
+        coordinates=(x, y),
+        psi=psi,
+    )
+
+    solver = SchrodingerSolver(
+        mass=mass,
+        potential=Potential(values=0.0),
+        dt=dt,
+        hbar=hbar,
+    )
+
+    numerical = solver.evolve(initial, steps=steps)
+
+    reference_x = free_gaussian_wavefunction(
+        x, time, mass, sigma, hbar, initial_center=x0
+    )
+    reference_y = free_gaussian_wavefunction(
+        y, time, mass, sigma, hbar, initial_center=y0
+    )
+
+    reference_psi = np.outer(
+        reference_y.psi,
+        reference_x.psi,
+    )
+    reference_density = np.abs(reference_psi) ** 2
+
+    numerical_density = numerical.density
+
+    interior = (slice(2, -2), slice(2, -2))
+
+    np.testing.assert_allclose(
+        numerical_density[interior],
+        reference_density[interior],
+        rtol=2e-2,
+        atol=1e-5,
+    )
+
+    dx = x[1] - x[0]
+    dy = y[1] - y[0]
+
+    initial_probability = np.sum(np.abs(initial.psi) ** 2) * dx * dy
+    final_probability = np.sum(np.abs(numerical.psi) ** 2) * dx * dy
+
+    np.testing.assert_allclose(
+        final_probability,
+        initial_probability,
+        rtol=1e-10,
+        atol=1e-12,
+    )
+
+
+def test_schrodinger_solver_3d_free_gaussian_matches_analytical_density():
+    x = np.linspace(-6.0, 6.0, 41)
+    y = np.linspace(-6.0, 6.0, 41)
+    z = np.linspace(-6.0, 6.0, 41)
+
+    mass = 1.0
+    hbar = 1.0
+    sigma = 0.8
+
+    x0 = -0.6
+    y0 = 0.4
+    z0 = 0.2
+
+    dt = 0.002
+    steps = 20
+    time = dt * steps
+
+    psi_x = free_gaussian_wavefunction(
+        x, 0.0, mass, sigma, hbar, initial_center=x0
+    )
+    psi_y = free_gaussian_wavefunction(
+        y, 0.0, mass, sigma, hbar, initial_center=y0
+    )
+    psi_z = free_gaussian_wavefunction(
+        z, 0.0, mass, sigma, hbar, initial_center=z0
+    )
+
+    psi = np.einsum(
+        "k,j,i->kji",
+        psi_z.psi,
+        psi_y.psi,
+        psi_x.psi,
+    ).astype(complex)
+
+    psi[[0, -1], :, :] = 0.0
+    psi[:, [0, -1], :] = 0.0
+    psi[:, :, [0, -1]] = 0.0
+
+    initial = WaveFunction(
+        coordinates=(x, y, z),
+        psi=psi,
+    )
+
+    solver = SchrodingerSolver(
+        mass=mass,
+        potential=Potential(values=0.0),
+        dt=dt,
+        hbar=hbar,
+    )
+
+    numerical = solver.evolve(initial, steps=steps)
+
+    reference_x = free_gaussian_wavefunction(
+        x, time, mass, sigma, hbar, initial_center=x0
+    )
+    reference_y = free_gaussian_wavefunction(
+        y, time, mass, sigma, hbar, initial_center=y0
+    )
+    reference_z = free_gaussian_wavefunction(
+        z, time, mass, sigma, hbar, initial_center=z0
+    )
+
+    reference_psi = np.einsum(
+        "k,j,i->kji",
+        reference_z.psi,
+        reference_y.psi,
+        reference_x.psi,
+    )
+    reference_density = np.abs(reference_psi) ** 2
+
+    numerical_density = numerical.density
+
+    interior = (
+        slice(2, -2),
+        slice(2, -2),
+        slice(2, -2),
+    )
+
+    np.testing.assert_allclose(
+        numerical_density[interior],
+        reference_density[interior],
+        rtol=2e-2,
+        atol=1e-5,
+    )
+
+    dx = x[1] - x[0]
+    dy = y[1] - y[0]
+    dz = z[1] - z[0]
+
+    initial_probability = (
+        np.sum(np.abs(initial.psi) ** 2) * dx * dy * dz
+    )
+    final_probability = (
+        np.sum(np.abs(numerical.psi) ** 2) * dx * dy * dz
+    )
+
+    np.testing.assert_allclose(
+        final_probability,
+        initial_probability,
+        rtol=1e-10,
+        atol=1e-12,
+    )
+
+    
+        

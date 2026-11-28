@@ -46,8 +46,10 @@ This roadmap describes the current development status and intended future work o
 - [x] Validate multidimensional Hamiltonian construction, coordinate ordering, and spatially varying potentials.
 - [x] Validate the three-dimensional harmonic oscillator ground-state energy against its analytical reference, confirming second-order spatial convergence.
 - [x] Implement multidimensional Bohmian trajectory integration.
-- [ ] Validate multidimensional probability density and current evolution.
-- [ ] Validate multidimensional trajectories against analytical or independently established reference cases.
+- [x] Validate two-dimensional probability density and current against analytical free-Gaussian references, including probability conservation.
+- [x] Validate three-dimensional probability density and all current components against analytical free-Gaussian references, including probability conservation.
+- [x] Validate probability current components in four and five dimensions using analytical plane-wave references.
+- [x] Validate multidimensional Bohmian trajectories against analytical free-Gaussian references in one, two, and three dimensions, and exact constant-velocity plane-wave references in two through five dimensions.
 - [ ] Develop the double-slit computational benchmark.
 
 ## 5. Future extensions

@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from analytic_references import free_gaussian_wavefunction
 
 from quantumforge.physics.current import probability_current
 from quantumforge.physics.wavefunction import WaveFunction
@@ -185,3 +186,120 @@ def test_five_dimensional_probability_current():
         )
 
 
+def test_two_dimensional_gaussian_current_matches_analytical_solution():
+    x = np.linspace(-5.0, 5.0, 101)
+    y = np.linspace(-5.0, 5.0, 101)
+
+    mass = 1.0
+    hbar = 1.0
+    sigma = 0.8
+    time = 0.5
+    x0 = -0.6
+    y0 = 0.4
+
+    psi_x = free_gaussian_wavefunction(
+        x, time, mass, sigma, hbar, initial_center=x0
+    )
+    psi_y = free_gaussian_wavefunction(
+        y, time, mass, sigma, hbar, initial_center=y0
+    )
+
+    psi = np.outer(psi_y.psi, psi_x.psi)
+    wavefunction = WaveFunction(
+        coordinates=(x, y),
+        psi=psi,
+    )
+
+    current_x, current_y = probability_current(
+        wavefunction,
+        mass=mass,
+        hbar=hbar,
+    )
+
+    Y, X = np.meshgrid(y, x, indexing="ij")
+    density = np.abs(psi) ** 2
+
+    tau = 2.0 * mass * sigma**2 / hbar
+
+    expected_x = density * (X - x0) * time / (tau**2 + time**2)
+    expected_y = density * (Y - y0) * time / (tau**2 + time**2)
+
+    np.testing.assert_allclose(
+        current_x[2:-2, 2:-2],
+        expected_x[2:-2, 2:-2],
+        rtol=2e-2,
+        atol=1e-5,
+    )
+
+    np.testing.assert_allclose(
+        current_y[2:-2, 2:-2],
+        expected_y[2:-2, 2:-2],
+        rtol=2e-2,
+        atol=1e-5,
+    )
+
+
+def test_three_dimensional_gaussian_current_matches_analytical_solution():
+    x = np.linspace(-5.0, 5.0, 81)
+    y = np.linspace(-5.0, 5.0, 81)
+    z = np.linspace(-5.0, 5.0, 81)
+
+    mass = 1.0
+    hbar = 1.0
+    sigma = 0.8
+    time = 0.5
+
+    x0 = -0.6
+    y0 = 0.4
+    z0 = 0.2
+
+    psi_x = free_gaussian_wavefunction(
+        x, time, mass, sigma, hbar, initial_center=x0
+    )
+    psi_y = free_gaussian_wavefunction(
+        y, time, mass, sigma, hbar, initial_center=y0
+    )
+    psi_z = free_gaussian_wavefunction(
+        z, time, mass, sigma, hbar, initial_center=z0
+    )
+
+    psi = np.einsum(
+        "k,j,i->kji",
+        psi_z.psi,
+        psi_y.psi,
+        psi_x.psi,
+    )
+
+    wavefunction = WaveFunction(
+        coordinates=(x, y, z),
+        psi=psi,
+    )
+
+    current_x, current_y, current_z = probability_current(
+        wavefunction,
+        mass=mass,
+        hbar=hbar,
+    )
+
+    Z, Y, X = np.meshgrid(z, y, x, indexing="ij")
+    density = np.abs(psi) ** 2
+
+    tau = 2.0 * mass * sigma**2 / hbar
+
+    expected_x = density * (X - x0) * time / (tau**2 + time**2)
+    expected_y = density * (Y - y0) * time / (tau**2 + time**2)
+    expected_z = density * (Z - z0) * time / (tau**2 + time**2)
+
+    interior = (slice(2, -2), slice(2, -2), slice(2, -2))
+
+    for numerical, analytical in (
+        (current_x, expected_x),
+        (current_y, expected_y),
+        (current_z, expected_z),
+    ):
+        np.testing.assert_allclose(
+            numerical[interior],
+            analytical[interior],
+            rtol=2e-2,
+            atol=1e-5,
+        )
